@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --hud-green: #3dffa8;
+  --hud-cyan: #4dd4ff;
+}
+
+html,
+body {
+  height: 100%;
+  background: #030508;
+  color: #c8f0e0;
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(77, 212, 255, 0.08), transparent 50%),
+    radial-gradient(ellipse at 100% 100%, rgba(61, 255, 168, 0.05), transparent 40%);
+}
+
+@layer components {
+  .hud-panel {
+    @apply border border-border/80 bg-panel/90 backdrop-blur-md shadow-glow;
+  }
+
+  .hud-btn {
+    @apply relative overflow-hidden rounded border border-hud-cyan/40 bg-gradient-to-b from-cyan-950/80 to-slate-950 px-4 py-2 font-hud text-xs uppercase tracking-widest text-hud-cyan transition hover:border-hud-cyan hover:shadow-glow disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .hud-btn-primary {
+    @apply hud-btn border-hud-green/50 text-hud-green hover:border-hud-green hover:shadow-glow-green;
+  }
+
+  .hud-btn-danger {
+    @apply hud-btn border-hud-alert/50 text-hud-alert hover:shadow-[0_0_20px_rgba(255,68,102,0.3)];
+  }
+
+  .resource-bar-track {
+    @apply h-2 overflow-hidden rounded-sm border border-border bg-void;
+  }
+
+  .resource-bar-fill {
+    @apply h-full transition-all duration-500 ease-out;
+  }
+}

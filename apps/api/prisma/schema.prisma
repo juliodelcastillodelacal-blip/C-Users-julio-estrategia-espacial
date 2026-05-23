@@ -1,0 +1,331 @@
+// Esquema Prisma — Imperio Galáctico MMO
+// Documento maestro: usuarios, planetas, edificios, investigación, flotas, combates, alianzas
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  username      String    @unique
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  emailVerified Boolean   @default(false) @map("email_verified")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  planets       Planet[]
+  research      Research[]
+  refreshTokens RefreshToken[]
+  allianceMember AllianceMember?
+  messagesSent  Message[] @relation("SentMessages")
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Planet {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  name      String
+  galaxy    Int
+  system    Int
+  position  Int
+  isMoon    Boolean  @default(false) @map("is_moon")
+  parentId  String?  @map("parent_id")
+  diameter  Int      @default(12800)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent    Planet?  @relation("MoonRelation", fields: [parentId], references: [id])
+  moons     Planet[] @relation("MoonRelation")
+  resources PlanetResources?
+  buildings Building[]
+  defenses  Defense[]
+  ships     PlanetShip[]
+  buildQueues BuildQueue[]
+  shipQueues  ShipQueue[]
+  fleetsFrom Fleet[] @relation("FleetOrigin")
+
+  @@unique([galaxy, system, position, isMoon])
+  @@index([userId])
+  @@map("planets")
+}
+
+model PlanetResources {
+  planetId         String   @id @map("planet_id")
+  metal            Float    @default(500)
+  crystal          Float    @default(500)
+  deuterium        Float    @default(0)
+  lastTickAt       DateTime @default(now()) @map("last_tick_at")
+
+  planet Planet @relation(fields: [planetId], references: [id], onDelete: Cascade)
+
+  @@map("planet_resources")
+}
+
+model Building {
+  id       String @id @default(cuid())
+  planetId String @map("planet_id")
+  type     String
+  level    Int    @default(0)
+
+  planet Planet @relation(fields: [planetId], references: [id], onDelete: Cascade)
+
+  @@unique([planetId, type])
+  @@map("buildings")
+}
+
+model BuildQueue {
+  id          String   @id @default(cuid())
+  planetId    String   @map("planet_id")
+  buildingType String  @map("building_type")
+  targetLevel Int      @map("target_level")
+  startedAt   DateTime @default(now()) @map("started_at")
+  completesAt DateTime @map("completes_at")
+
+  planet Planet @relation(fields: [planetId], references: [id], onDelete: Cascade)
+
+  @@index([planetId])
+  @@map("build_queues")
+}
+
+model Research {
+  id     String @id @default(cuid())
+  userId String @map("user_id")
+  type   String
+  level  Int    @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+  @@map("research")
+}
+
+model ResearchQueue {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  planetId    String   @map("planet_id")
+  researchType String  @map("research_type")
+  targetLevel Int      @map("target_level")
+  completesAt DateTime @map("completes_at")
+
+  @@index([userId])
+  @@map("research_queues")
+}
+
+model ShipQueue {
+  id          String   @id @default(cuid())
+  planetId    String   @map("planet_id")
+  shipType    String   @map("ship_type")
+  quantity    Int      @default(1)
+  completesAt DateTime @map("completes_at")
+
+  planet Planet @relation(fields: [planetId], references: [id], onDelete: Cascade)
+
+  @@index([planetId])
+  @@map("ship_queues")
+}
+
+model EspionageReport {
+  id           String   @id @default(cuid())
+  spyUserId    String   @map("spy_user_id")
+  targetPlanetId String @map("target_planet_id")
+  coords       String
+  detected     Boolean  @default(false)
+  reportJson   Json     @map("report_json")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([spyUserId])
+  @@map("espionage_reports")
+}
+
+model PlanetShip {
+  id       String @id @default(cuid())
+  planetId String @map("planet_id")
+  type     String
+  amount   Int    @default(0)
+
+  planet Planet @relation(fields: [planetId], references: [id], onDelete: Cascade)
+
+  @@unique([planetId, type])
+  @@map("planet_ships")
+}
+
+model Defense {
+  id       String @id @default(cuid())
+  planetId String @map("planet_id")
+  type     String
+  amount   Int    @default(0)
+
+  planet Planet @relation(fields: [planetId], references: [id], onDelete: Cascade)
+
+  @@unique([planetId, type])
+  @@map("defenses")
+}
+
+model Fleet {
+  id              String    @id @default(cuid())
+  ownerId         String    @map("owner_id")
+  mission         String
+  originPlanetId  String    @map("origin_planet_id")
+  destGalaxy      Int       @map("dest_galaxy")
+  destSystem      Int       @map("dest_system")
+  destPosition    Int       @map("dest_position")
+  departureAt     DateTime  @default(now()) @map("departure_at")
+  arrivalAt       DateTime  @map("arrival_at")
+  returnAt        DateTime? @map("return_at")
+  status          String    @default("traveling")
+  metalCargo      Float     @default(0) @map("metal_cargo")
+  crystalCargo    Float     @default(0) @map("crystal_cargo")
+  deuteriumCargo  Float     @default(0) @map("deuterium_cargo")
+
+  originPlanet Planet     @relation("FleetOrigin", fields: [originPlanetId], references: [id])
+  ships        FleetShip[]
+  combatReports CombatReport[]
+
+  @@index([ownerId])
+  @@index([arrivalAt])
+  @@map("fleets")
+}
+
+model FleetShip {
+  id      String @id @default(cuid())
+  fleetId String @map("fleet_id")
+  type    String
+  amount  Int
+
+  fleet Fleet @relation(fields: [fleetId], references: [id], onDelete: Cascade)
+
+  @@unique([fleetId, type])
+  @@map("fleet_ships")
+}
+
+model CombatReport {
+  id         String   @id @default(cuid())
+  fleetId    String?  @map("fleet_id")
+  attackerId String   @map("attacker_id")
+  defenderId String   @map("defender_id")
+  coords     String
+  winner     String
+  reportJson Json     @map("report_json")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  fleet Fleet? @relation(fields: [fleetId], references: [id])
+
+  @@index([attackerId])
+  @@index([defenderId])
+  @@map("combat_reports")
+}
+
+model Alliance {
+  id          String   @id @default(cuid())
+  tag         String   @unique @db.VarChar(8)
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  members AllianceMember[]
+  messages AllianceMessage[]
+
+  @@map("alliances")
+}
+
+model AllianceMember {
+  id         String @id @default(cuid())
+  allianceId String @map("alliance_id")
+  userId     String @unique @map("user_id")
+  rank       String @default("member")
+
+  alliance Alliance @relation(fields: [allianceId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("alliance_members")
+}
+
+model AllianceMessage {
+  id         String   @id @default(cuid())
+  allianceId String   @map("alliance_id")
+  userId     String   @map("user_id")
+  content    String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  alliance Alliance @relation(fields: [allianceId], references: [id], onDelete: Cascade)
+
+  @@index([allianceId])
+  @@map("alliance_messages")
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  senderId   String   @map("sender_id")
+  receiverId String   @map("receiver_id")
+  subject    String
+  body       String
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  sender User @relation("SentMessages", fields: [senderId], references: [id])
+
+  @@index([receiverId])
+  @@map("messages")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  type      String
+  title     String
+  body      String?
+  payload   Json?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@map("notifications")
+}
+
+model DebrisField {
+  id        String @id @default(cuid())
+  galaxy    Int
+  system    Int
+  position  Int
+  metal     Float
+  crystal   Float
+
+  @@unique([galaxy, system, position])
+  @@map("debris_fields")
+}
+
+model UniverseEvent {
+  id        String   @id @default(cuid())
+  type      String
+  galaxy    Int?
+  system    Int?
+  payload   Json?
+  startsAt  DateTime @map("starts_at")
+  endsAt    DateTime? @map("ends_at")
+
+  @@map("universe_events")
+}
